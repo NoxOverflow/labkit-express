@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         screen = "reset"
     }
 
-    private fun loadEquipment() = runTask({ backend.equipment() }, { inventory = it; render() }, false)
+    private fun loadEquipment() = runTask({ backend.equipment() }, { inventory = it; render() })
 
     private fun <T> runTask(block: () -> T, success: (T) -> Unit, showErrorToast: Boolean = true) {
         worker.execute {

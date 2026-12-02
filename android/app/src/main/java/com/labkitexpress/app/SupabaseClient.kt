@@ -123,7 +123,7 @@ class SupabaseClient(context: Context) {
     }
 
     fun sendPasswordReset(email: String) {
-        auth("recover", "POST", JSONObject().put("email", email).put("redirect_to", "labkitexpress://auth-callback"))
+        http("$BASE_URL/auth/v1/recover", "POST", JSONObject().put("email", email).put("redirect_to", "labkitexpress://auth-callback"))
     }
 
     fun setRecoverySession(access: String, refresh: String?) {
@@ -156,7 +156,11 @@ class SupabaseClient(context: Context) {
         val imagePaths = optJSONArray("image_paths") ?: JSONArray()
         val category = optJSONObject("category")?.optString("name").orEmpty()
         val specs = optJSONObject("specifications") ?: JSONObject()
-        val specText = (0 until specs.length()).joinToString("\n") { key -> "${specs.names()?.optString(key) ?: key}: ${specs.opt(specs.names()?.optString(key) ?: key)}" }
+        val specNames = specs.names()
+        val specText = (0 until specs.length()).joinToString("\n") { index ->
+            val key = specNames?.optString(index).orEmpty()
+            "$key: ${specs.opt(key)}"
+        }
         val accessories = optJSONArray("included_accessories") ?: JSONArray()
         return EquipmentItem(
             id = optString("id"), name = optString("name"), slug = optString("slug"), category = category,
