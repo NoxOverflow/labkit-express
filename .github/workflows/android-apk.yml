@@ -26,6 +26,9 @@ jobs:
           java-version: '21'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          tools: false
+          cmdline-tools-version: latest
       - name: Install Android SDK platform
         run: sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
       - name: Install JavaScript dependencies
