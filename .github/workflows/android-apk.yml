@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Native Android APK
 
 on:
   push:
@@ -14,11 +14,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -30,21 +25,14 @@ jobs:
           packages: ''
       - name: Install Android SDK platform
         run: sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
-      - name: Install JavaScript dependencies
-        run: npm ci
-      - name: Build web app
-        run: npm run build
-      - name: Package web app for Android
-        run: npx cap sync android
-        env:
-          CAP_TELEMETRY_DISABLED: 'true'
-      - name: Build installable debug APK
+      - name: Build native Kotlin APK
         working-directory: android
         run: bash ./gradlew assembleDebug --no-daemon
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: labkit-express-debug-apk
+          name: labkit-express-kotlin-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+

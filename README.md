@@ -20,16 +20,18 @@ The seed contains equipment listings only. It does not fabricate students, reque
 
 ## Android Studio and APK
 
-The `android/` folder is a native Android Studio project powered by Capacitor. It packages the same responsive LabKit Express app into an Android WebView and connects to the configured Supabase project.
+The `android/` folder is the native Android Studio project. The Android screens, navigation, forms, session handling, and Supabase REST client are written in Kotlin and use Android native views. The browser website remains the separate React/TypeScript app in `src/`.
 
-- Open Android Studio and choose **Open**, then select this project's `android/` folder.
-- Let Android Studio install/sync the Android SDK and Gradle requirements.
-- To refresh the app bundle after changing web code, run `npm run android:sync` from the project root.
-- To create an installable debug APK in Android Studio, choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**. The output is `android/app/build/outputs/apk/debug/app-debug.apk`.
+- Install Android Studio 2026.1.4 or newer with Android SDK platform 37.2, then open this project's `android/` folder.
+- Let Android Studio sync Gradle. The Android project uses Java 21 and the Gradle wrapper included in `android/`.
+- To create an installable debug APK, choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**. The output is `android/app/build/outputs/apk/debug/app-debug.apk`.
+- The GitHub Actions workflow builds this native Kotlin APK and attaches it to each successful run as `labkit-express-kotlin-debug-apk`.
 
-The GitHub Actions workflow builds the same debug APK and attaches it as a downloadable workflow artifact. `.env.local` stays excluded from Git. A debug APK is for direct installation/testing. A Play Store release needs a release signing key configured separately.
+The public Supabase URL and publishable key are used by the Android client. `.env.local` stays excluded from Git. A debug APK is for direct installation/testing; a Play Store release needs a release signing key configured separately.
 
-This workspace does not have Android Studio or the Android SDK installed, so it cannot create the APK locally. The Android project and cloud APK build workflow are included.
+For Android password recovery, add `labkitexpress://auth-callback` to the allowed redirect URLs in Supabase **Authentication → URL Configuration**. The browser app continues to use its website reset route.
+
+The web app remains available through the Vite workflow below; Android Studio builds the Kotlin Android app directly.
 
 ## Trusted admin provisioning
 
