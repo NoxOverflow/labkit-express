@@ -40,7 +40,7 @@ jobs:
           CAP_TELEMETRY_DISABLED: 'true'
       - name: Build installable debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: bash ./gradlew assembleDebug --no-daemon
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
