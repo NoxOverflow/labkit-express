@@ -2,6 +2,7 @@ package com.labkitexpress.app
 
 import android.content.Context
 import android.net.Uri
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -43,6 +44,7 @@ class SupabaseClient(context: Context) {
     companion object {
         const val BASE_URL = "https://vhndnxpyaqnuoljdosan.supabase.co"
         const val PUBLIC_KEY = "sb_publishable_0ddUZKTNUaLjVc3Q_97TmA_9TFxYCAf"
+        const val AUTH_REDIRECT = "labkitexpress://auth-callback"
     }
 
     private val prefs = context.getSharedPreferences("labkit_session", Context.MODE_PRIVATE)
@@ -117,17 +119,32 @@ class SupabaseClient(context: Context) {
 
     fun signUp(name: String, studentId: String, department: String, email: String, password: String): Boolean {
         val metadata = JSONObject().put("full_name", name).put("student_id", studentId).put("department", department)
-        val data = auth("signup", "POST", JSONObject().put("email", email).put("password", password).put("data", metadata))
+        val redirect = Uri.encode(AUTH_REDIRECT)
+        val data = auth("signup?redirect_to=$redirect", "POST", JSONObject().put("email", email).put("password", password).put("data", metadata))
         if (data.has("access_token")) saveSession(data)
         return data.has("access_token")
     }
 
     fun sendPasswordReset(email: String) {
-        http("$BASE_URL/auth/v1/recover", "POST", JSONObject().put("email", email).put("redirect_to", "labkitexpress://auth-callback"))
+        val redirect = Uri.encode(AUTH_REDIRECT)
+        http("$BASE_URL/auth/v1/recover?redirect_to=$redirect", "POST", JSONObject().put("email", email))
+    }
+
+    fun resendSignupConfirmation(email: String) {
+        val redirect = Uri.encode(AUTH_REDIRECT)
+        http("$BASE_URL/auth/v1/resend?redirect_to=$redirect", "POST", JSONObject().put("type", "signup").put("email", email))
     }
 
     fun setRecoverySession(access: String, refresh: String?) {
-        prefs.edit().putString("access", access).putString("refresh", refresh).putLong("expires", System.currentTimeMillis() / 1000 + 3600).apply()
+        val claims = try {
+            val payload = access.split('.').getOrNull(1) ?: ""
+            JSONObject(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8))
+        } catch (_: Exception) { JSONObject() }
+        prefs.edit().putString("access", access).putString("refresh", refresh)
+            .putLong("expires", claims.optLong("exp", System.currentTimeMillis() / 1000 + 3600))
+            .putString("user_id", claims.optString("sub"))
+            .putString("email", claims.optString("email"))
+            .apply()
     }
 
     fun updatePassword(password: String) {

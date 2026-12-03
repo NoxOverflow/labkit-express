@@ -1,4 +1,0 @@
-export type Profile = { id: string; full_name: string; email: string; student_id: string | null; department: string | null; role: 'student' | 'admin' };
-export type Category = { id: string; name: string; description: string | null };
-export type Equipment = { id: string; name: string; slug: string; category_id: string | null; short_description: string; description: string; specifications: Record<string,string>; image_paths: string[]; included_accessories: string[]; handling_instructions: string; rental_fee: number; deposit_amount: number; total_quantity: number; is_active: boolean; category?: Category; available_quantity?: number };
-export type Rental = { id: string; request_number: string; student_id: string; start_date: string; end_date: string; status: string; purpose: string | null; student_note: string | null; admin_note: string | null; created_at: string; rental_request_items: { id:string; equipment_id:string; quantity:number; equipment?: Equipment }[] };

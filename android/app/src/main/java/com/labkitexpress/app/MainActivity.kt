@@ -43,7 +43,7 @@ class MainActivity : Activity() {
     private var searchText = ""
     private var selectedCategory = "All equipment"
     private var adminTab = "requests"
-    private var recoveryMode = false
+    private var confirmationEmail = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,12 +63,14 @@ class MainActivity : Activity() {
     }
 
     private fun handleAuthLink(uri: Uri) {
-        val fragment = uri.fragment ?: return
-        val values = Uri.parse("https://callback.invalid/?$fragment")
-        val access = values.getQueryParameter("access_token") ?: return
-        backend.setRecoverySession(access, values.getQueryParameter("refresh_token"))
-        recoveryMode = true
-        screen = "reset"
+        val values = Uri.parse("https://callback.invalid/?${uri.fragment.orEmpty()}")
+        val access = values.getQueryParameter("access_token") ?: uri.getQueryParameter("access_token") ?: return
+        val refresh = values.getQueryParameter("refresh_token") ?: uri.getQueryParameter("refresh_token")
+        val type = values.getQueryParameter("type") ?: uri.getQueryParameter("type")
+        backend.setRecoverySession(access, refresh)
+        if (type == "recovery") screen = "reset" else screen = "dashboard"
+        render()
+        if (type != "recovery") runTask({ backend.loadProfile() }, { render() }, false)
     }
 
     private fun loadEquipment() = runTask({ backend.equipment() }, { inventory = it; render() })
@@ -80,7 +82,7 @@ class MainActivity : Activity() {
                 runOnUiThread { success(result) }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (showErrorToast) toast(error.message ?: "Something went wrong")
+                    if (showErrorToast) toast(friendlyError(error))
                 }
             }
         }
@@ -294,23 +296,40 @@ class MainActivity : Activity() {
         val name = if (signup) field("Full name") else null
         val student = if (signup) field("Student ID") else null
         val department = if (signup) field("Department") else null
-        val email = field("Campus email").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
+        val email = field("Campus email").apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            if (!signup) setText(confirmationEmail)
+        }
         val password = field("Password").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         if (name != null) body.addView(name, marginBottom(10))
         if (student != null) body.addView(student, marginBottom(10))
         if (department != null) body.addView(department, marginBottom(10))
         body.addView(email, marginBottom(10))
         body.addView(password, marginBottom(8))
-        if (!signup) body.addView(textButton("Forgot password?", blue) { screen = "forgot"; render() }, marginBottom(12))
+        if (!signup) {
+            body.addView(textButton("Forgot password?", blue) { screen = "forgot"; render() }, marginBottom(4))
+            body.addView(textButton("Resend confirmation email", blue) {
+                val mail = email.text.toString().trim()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) { toast("Enter your email first"); return@textButton }
+                runTask({ backend.resendSignupConfirmation(mail) }, { toast("If the account is awaiting confirmation, a new email has been sent.") })
+            }, marginBottom(12))
+        }
         body.addView(actionButton(if (signup) "Create account" else "Sign in", true) {
             val mail = email.text.toString().trim()
             val pass = password.text.toString()
-            if (mail.isBlank() || pass.length < 8) { toast("Enter your email and a password with at least 8 characters"); return@actionButton }
+            val fullName = name?.text?.toString()?.trim().orEmpty()
+            val studentId = student?.text?.toString()?.trim().orEmpty()
+            val course = department?.text?.toString()?.trim().orEmpty()
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) { toast("Enter a valid campus email address"); return@actionButton }
+            if (pass.length < 8) { toast("Password must have at least 8 characters"); return@actionButton }
+            if (signup && (fullName.isBlank() || studentId.isBlank() || course.isBlank())) {
+                toast("Enter your name, student ID, and department"); return@actionButton
+            }
             runTask({
-                if (signup) backend.signUp(name?.text.toString().trim(), student?.text.toString().trim(), department?.text.toString().trim(), mail, pass).also { if (!it) Unit }
+                if (signup) backend.signUp(fullName, studentId, course, mail, pass)
                 else { backend.signIn(mail, pass); true }
             }, { active ->
-                if (signup && !active) { toast("Check your email to confirm your account, then sign in."); screen = "login" }
+                if (signup && !active) { confirmationEmail = mail; toast("Check your inbox and spam folder. Open the confirmation link on this phone, then sign in."); screen = "login"; render() }
                 else { toast(if (signup) "Account created" else "Welcome back, ${backend.fullName.ifBlank { "maker" }}")
                     screen = if (previousAuth == "request" && selected != null) "request" else if (backend.role == "admin") "admin" else "dashboard"
                     render()
@@ -341,7 +360,7 @@ class MainActivity : Activity() {
         body.addView(password, marginBottom(12))
         body.addView(actionButton("Update password", true) {
             if (password.text.length < 8) { toast("Password must be at least 8 characters"); return@actionButton }
-            runTask({ backend.updatePassword(password.text.toString()) }, { recoveryMode = false; screen = "dashboard"; toast("Password updated"); render() })
+            runTask({ backend.updatePassword(password.text.toString()) }, { screen = "dashboard"; toast("Password updated"); render() })
         })
     }
 
@@ -570,6 +589,18 @@ class MainActivity : Activity() {
     private fun marginTop(value: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(value) }
     private fun money(value: Double): String = "₹" + NumberFormat.getNumberInstance(Locale("en", "IN")).format(value)
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun friendlyError(error: Exception): String {
+        val message = error.message.orEmpty()
+        return when {
+            message.contains("invalid_credentials", true) || message.contains("Invalid login credentials", true) ->
+                "Email or password is incorrect. If you just signed up, confirm your email first or resend the confirmation link."
+            message.contains("email_not_confirmed", true) || message.contains("Email not confirmed", true) ->
+                "Confirm your email from the message we sent, then sign in. You can resend the link below."
+            message.contains("already registered", true) || message.contains("already been registered", true) ->
+                "An account with this email already exists. Sign in or reset your password."
+            else -> message.ifBlank { "Something went wrong. Check your connection and try again." }
+        }
+    }
 
     private fun <T : View> T.withMargins(top: Int = 0, bottom: Int = 0): T {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
