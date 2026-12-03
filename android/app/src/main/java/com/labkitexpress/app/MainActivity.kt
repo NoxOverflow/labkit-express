@@ -123,15 +123,15 @@ class MainActivity : Activity() {
             setPadding(dp(20), 0, dp(18), 0)
             setBackgroundColor(Color.WHITE)
         }
-        val mark = text("⌘", 24f, Color.WHITE, true).apply {
+        val mark = label("⌘", 24f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = rounded(blue, 14)
         }
         bar.addView(mark, LinearLayout.LayoutParams(dp(38), dp(38)))
-        val brand = text("  LabKit Express", 18f, navy, true)
+        val brand = label("  LabKit Express", 18f, navy, true)
         bar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val accountLabel = if (backend.isSignedIn) backend.fullName.ifBlank { "Account" }.substringBefore(' ') else "Sign in"
-        val account = text(accountLabel, 14f, blue, true).apply {
+        val account = label(accountLabel, 14f, blue, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { screen = if (backend.isSignedIn) "dashboard" else "login"; render() }
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
         val options = listOf("⌂" to "Home", "⌕" to "Explore", "▤" to "Requests", "◉" to "Account")
         options.forEach { (icon, label) ->
             val active = when (label) { "Home" -> screen == "home"; "Explore" -> screen == "catalogue" || screen == "detail"; "Requests" -> screen == "dashboard" || screen == "admin"; else -> screen == "login" || screen == "signup" }
-            val button = text("$icon\n$label", 11f, if (active) blue else muted, active).apply {
+            val button = label("$icon\n$label", 11f, if (active) blue else muted, active).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(4), 0, dp(2))
                 setOnClickListener {
